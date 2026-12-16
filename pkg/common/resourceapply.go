@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/openshift/library-go/pkg/operator/resource/resourcemerge"
 	storagev1 "k8s.io/api/storage/v1"
@@ -23,6 +24,13 @@ func ApplyStorageClass(ctx context.Context, client storageclientv1.StorageClasse
 		return nil, false, err
 	}
 
+	// refuse to adopt a StorageClass not created by LSO (no owner labels); otherwise a CR
+	// could claim (and later delete) pre-existing cluster-scoped StorageClasses.
+	// Sharing between LSO-owned CRs with the same SC name is still allowed.
+	if !hasOwnerLabels(existing.Labels) {
+		return nil, false, fmt.Errorf("storageclass %q already exists and was not created by the local-storage-operator", required.Name)
+	}
+
 	changed := false
 	resourcemerge.EnsureObjectMeta(&changed, &existing.ObjectMeta, required.ObjectMeta)
 
@@ -41,4 +49,15 @@ func ApplyStorageClass(ctx context.Context, client storageclientv1.StorageClasse
 	}
 	actual, err := client.StorageClasses().Update(ctx, existing, metav1.UpdateOptions{})
 	return actual, true, err
+}
+
+// hasOwnerLabels reports whether the labels mark an LSO-created object. The kind label is not
+// required: StorageClasses created by releases before it was introduced only have name and namespace.
+func hasOwnerLabels(l map[string]string) bool {
+	for _, k := range []string{OwnerNamespaceLabel, OwnerNameLabel} {
+		if l[k] == "" {
+			return false
+		}
+	}
+	return true
 }
