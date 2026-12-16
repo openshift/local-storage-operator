@@ -424,9 +424,22 @@ spec:
                 - configmaps
                 - storageclasses
                 - persistentvolumeclaims
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - ""
+              resources:
                 - persistentvolumes
               verbs:
-                - "*"
+                - get
+                - list
+                - watch
+                - create
+                - update
+                - patch
+                - delete
             - apiGroups:
                 - ""
                 - events.k8s.io
